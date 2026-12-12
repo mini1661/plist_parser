@@ -35,7 +35,7 @@ char *plist_copy_string(plist_object_t *object) {
 }
 
 bool plist_dict_contains_key(plist_object_t *dict, char *key) {
-    if (dict == NULL || dict->hdr.type != PLIST_OBJECT_TYPE_DICT || key == NULL) return NULL;
+    if (dict == NULL || !plist_object_is_dict(dict) || key == NULL || dict->dict.keys == NULL) return NULL;
     for (uint32_t i = 0; i < dict->dict.count; i++) {
         if (dict->dict.keys[i] == NULL) continue;
         if (strcmp(key, dict->dict.keys[i]) == 0) return true;
@@ -76,9 +76,8 @@ static int plist_array_append(plist_object_t *array, plist_object_t *object) {
     return 0;
 }
 
-
 plist_object_t *plist_array_get(plist_object_t *array, uint16_t idx) {
-    if (array == NULL || idx >= array->array.count) return NULL;
+    if (array == NULL || !plist_object_is_array(array) || idx >= array->array.count || array->array.items == NULL) return NULL;
     return array->array.items[idx];
 }
 
@@ -133,7 +132,7 @@ static int plist_dict_add(plist_object_t *dict, char *key, uint32_t key_len, pli
 }
 
 plist_object_t *plist_dict_get(plist_object_t *dict, char *key) {
-    if (dict == NULL || key == NULL) return NULL;
+    if (dict == NULL || !plist_object_is_dict(dict) || key == NULL || dict->dict.keys == NULL) return NULL;
     for (uint16_t i = 0; i < dict->dict.count; i++) {
         if (dict->dict.keys[i] != NULL && strcmp(dict->dict.keys[i], key) == 0) {
             return dict->dict.values[i];
@@ -184,7 +183,7 @@ static plist_object_t *plist_bool_create(bool value) {
     plist_object_t *boolean = calloc(1, sizeof(plist_object_t));
     if (boolean == NULL) return NULL;
  
-    boolean->hdr.type = PLIST_OBJECT_TYPE_NUMBER;
+    boolean->hdr.type = PLIST_OBJECT_TYPE_BOOL;
     boolean->hdr.ref_count = 1;
     boolean->boolean.value = value;
     return boolean;
@@ -220,16 +219,28 @@ static void plist_object_release(plist_object_t *object) {
     switch (object->hdr.type) {
         case PLIST_OBJECT_TYPE_ARRAY: {
             for (uint16_t i = 0; i < object->array.count; i++) {
-                plist_object_release(object->array.items[i]);
+                if (object->array.items != NULL && object->array.items[i] != NULL) {
+                    plist_object_release(object->array.items[i]);
+                }
             }
+
+            if (object->array.items != NULL) free(object->array.items);
             free(object);
         } break;
 
         case PLIST_OBJECT_TYPE_DICT: {
             for (uint16_t i = 0; i < object->dict.count; i++) {
-                if (object->dict.keys[i] != NULL) free(object->dict.keys[i]);
-                plist_object_release(object->dict.values[i]);
+                if (object->dict.keys != NULL && object->dict.keys[i] != NULL) {
+                    free(object->dict.keys[i]);
+                }
+
+                if (object->dict.values != NULL && object->dict.values[i] != NULL) {
+                    plist_object_release(object->dict.values[i]);
+                }
             }
+
+            if (object->dict.keys != NULL) free(object->dict.keys);
+            if (object->dict.values != NULL) free(object->dict.values);
             free(object);
         } break;
 
@@ -240,7 +251,6 @@ static void plist_object_release(plist_object_t *object) {
         
         case PLIST_OBJECT_TYPE_UTF16_STRING: {
             if (object->string.data != NULL) free(object->string.data);
-            if (object->string.converted != NULL) free(object->string.converted);
             free(object);
         } break;
 
