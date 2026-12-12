@@ -12,6 +12,41 @@ static plist_object_t *plist_bool_create(bool value);
 static plist_object_t *plist_data_create(void *data, uint32_t size);
 static void plist_object_release(plist_object_t *object);
 
+bool plist_object_is_dict(plist_object_t *object)
+{
+    return object != NULL && object->hdr.type == PLIST_OBJECT_TYPE_DICT;
+}
+
+bool plist_object_is_array(plist_object_t *object)
+{
+    return object != NULL && object->hdr.type == PLIST_OBJECT_TYPE_ARRAY;
+}
+
+bool plist_object_is_string(plist_object_t *object)
+{
+    return object != NULL && (object->hdr.type == PLIST_OBJECT_TYPE_UTF8_STRING || object->hdr.type == PLIST_OBJECT_TYPE_UTF16_STRING);
+}
+
+bool plist_object_is_number(plist_object_t *object)
+{
+    return object != NULL && object->hdr.type == PLIST_OBJECT_TYPE_NUMBER;
+}
+
+bool plist_object_is_float(plist_object_t *object)
+{
+    return object != NULL && object->hdr.type == PLIST_OBJECT_TYPE_FLOAT;
+}
+
+bool plist_object_is_bool(plist_object_t *object)
+{
+    return object != NULL && object->hdr.type == PLIST_OBJECT_TYPE_BOOL;
+}
+
+bool plist_object_is_data(plist_object_t *object)
+{
+    return object != NULL && object->hdr.type == PLIST_OBJECT_TYPE_DATA;
+}
+
 char *plist_get_string(plist_object_t *object) {
     if (object == NULL) return NULL;
     if (object->hdr.type == PLIST_OBJECT_TYPE_UTF8_STRING) {
@@ -34,14 +69,6 @@ char *plist_copy_string(plist_object_t *object) {
     return copy;
 }
 
-bool plist_dict_contains_key(plist_object_t *dict, char *key) {
-    if (dict == NULL || !plist_object_is_dict(dict) || key == NULL || dict->dict.keys == NULL) return NULL;
-    for (uint32_t i = 0; i < dict->dict.count; i++) {
-        if (dict->dict.keys[i] == NULL) continue;
-        if (strcmp(key, dict->dict.keys[i]) == 0) return true;
-    }
-    return false;
-}
 
 static plist_object_t *plist_array_create(void) {
     plist_object_t *array = calloc(1, sizeof(plist_object_t));
@@ -79,6 +106,12 @@ static int plist_array_append(plist_object_t *array, plist_object_t *object) {
 plist_object_t *plist_array_get(plist_object_t *array, uint16_t idx) {
     if (array == NULL || !plist_object_is_array(array) || idx >= array->array.count || array->array.items == NULL) return NULL;
     return array->array.items[idx];
+}
+
+uint16_t plist_array_get_count(plist_object_t *array)
+{
+    if (array == NULL || !plist_object_is_array(array)) return 0;
+    return array->array.count;
 }
 
 static plist_object_t *plist_dict_create(void) {
@@ -131,6 +164,18 @@ static int plist_dict_add(plist_object_t *dict, char *key, uint32_t key_len, pli
     return 0;
 }
 
+plist_object_t *plist_dict_get_value_at_idx(plist_object_t *dict, uint16_t idx)
+{
+    if (dict == NULL || !plist_object_is_dict(dict) || dict->dict.values == NULL) return NULL;
+    return dict->dict.values[idx];
+}
+
+const char *plist_dict_get_key_at_idx(plist_object_t *dict, uint16_t idx)
+{
+    if (dict == NULL || !plist_object_is_dict(dict) || dict->dict.keys == NULL) return NULL;
+    return dict->dict.keys[idx];
+}
+
 plist_object_t *plist_dict_get(plist_object_t *dict, char *key) {
     if (dict == NULL || !plist_object_is_dict(dict) || key == NULL || dict->dict.keys == NULL) return NULL;
     for (uint16_t i = 0; i < dict->dict.count; i++) {
@@ -139,6 +184,12 @@ plist_object_t *plist_dict_get(plist_object_t *dict, char *key) {
         }
     }
     return NULL;
+}
+
+uint16_t plist_dict_get_count(plist_object_t *dict)
+{
+    if (dict == NULL || !plist_object_is_dict(dict)) return 0;
+    return dict->dict.count;
 }
 
 static plist_object_t *plist_string_create(char *data, uint32_t size, bool is_utf16) {
@@ -1095,4 +1146,204 @@ plist_object_t *plist_open(const char *path, void *data, uint32_t size) {
 void plist_close(plist_object_t *plist) {
     if (plist == NULL) return;
     plist_object_release(plist);
+}
+
+uint64_t plist_number_get_value_u64(plist_object_t *object)
+{
+    if (!plist_object_is_number(object)) return 0;
+    return object->number.value.u64;
+}
+
+uint32_t plist_number_get_value_u32(plist_object_t *object)
+{
+    if (!plist_object_is_number(object)) return 0;
+    return (uint32_t)object->number.value.u64;
+}
+
+uint16_t plist_number_get_value_u16(plist_object_t *object)
+{
+    if (!plist_object_is_number(object)) return 0;
+    return (uint16_t)object->number.value.u64;
+}
+
+uint8_t plist_number_get_value_u8(plist_object_t *object)
+{
+    if (!plist_object_is_number(object)) return 0;
+    return (uint8_t)object->number.value.u64;
+}
+
+int64_t plist_number_get_value_i64(plist_object_t *object)
+{
+    if (!plist_object_is_number(object)) return 0;
+    return object->number.value.i64;
+}
+
+int32_t plist_number_get_value_i32(plist_object_t *object)
+{
+    if (!plist_object_is_number(object)) return 0;
+    return (int32_t)object->number.value.i64;
+}
+
+int16_t plist_number_get_value_i16(plist_object_t *object)
+{
+    if (!plist_object_is_number(object)) return 0;
+    return (int16_t)object->number.value.i64;
+}
+
+int8_t plist_number_get_value_i8(plist_object_t *object)
+{
+    if (!plist_object_is_number(object)) return 0;
+    return (int8_t)object->number.value.i64;
+}
+
+double plist_float_get_value_f64(plist_object_t *object)
+{
+    if (!plist_object_is_float(object)) return 0;
+    return object->floating.value.f64;
+}
+
+float plist_float_get_value_f32(plist_object_t *object)
+{
+    if (!plist_object_is_float(object)) return 0;
+    return (float)object->floating.value.f64;
+}
+
+bool plist_bool_get_value(plist_object_t *object)
+{
+    if (!plist_object_is_bool(object)) return false;
+    return object->boolean.value;
+}
+
+uint64_t plist_dict_get_u64(plist_object_t *dict, char *key)
+{
+    return plist_number_get_value_u64(plist_dict_get(dict, key));
+}
+
+uint32_t plist_dict_get_u32(plist_object_t *dict, char *key)
+{
+    return plist_number_get_value_u32(plist_dict_get(dict, key));
+}
+
+uint16_t plist_dict_get_u16(plist_object_t *dict, char *key)
+{
+    return plist_number_get_value_u16(plist_dict_get(dict, key));
+}
+
+uint8_t plist_dict_get_u8(plist_object_t *dict, char *key)
+{
+    return plist_number_get_value_u8(plist_dict_get(dict, key));
+}
+
+int64_t plist_dict_get_i64(plist_object_t *dict, char *key)
+{
+    return plist_number_get_value_i64(plist_dict_get(dict, key));
+}
+
+int32_t plist_dict_get_i32(plist_object_t *dict, char *key)
+{
+    return plist_number_get_value_i32(plist_dict_get(dict, key));
+}
+
+int16_t plist_dict_get_i16(plist_object_t *dict, char *key)
+{
+    return plist_number_get_value_i16(plist_dict_get(dict, key));
+}
+
+int8_t plist_dict_get_i8(plist_object_t *dict, char *key)
+{
+    return plist_number_get_value_i8(plist_dict_get(dict, key));
+}
+
+double plist_dict_get_f64(plist_object_t *dict, char *key)
+{
+    return plist_float_get_value_f64(plist_dict_get(dict, key));
+}
+
+float plist_dict_get_f32(plist_object_t *dict, char *key)
+{
+    return plist_float_get_value_f32(plist_dict_get(dict, key));
+}
+
+bool plist_dict_get_bool(plist_object_t *dict, char *key)
+{
+    return plist_bool_get_value(plist_dict_get(dict, key));
+}
+
+plist_object_t *plist_dict_get_dict(plist_object_t *dict, char *key)
+{
+    plist_object_t *value = plist_dict_get(dict, key);
+    return plist_object_is_dict(value) ? value : NULL;
+}
+
+plist_object_t *plist_dict_get_array(plist_object_t *dict, char *key)
+{
+    plist_object_t *value = plist_dict_get(dict, key);
+    return plist_object_is_array(value) ? value : NULL;
+}
+
+uint64_t plist_array_get_u64(plist_object_t *array, uint16_t idx)
+{
+    return plist_number_get_value_u64(plist_array_get(array, idx));
+}
+
+uint32_t plist_array_get_u32(plist_object_t *array, uint16_t idx)
+{
+    return plist_number_get_value_u32(plist_array_get(array, idx));
+}
+
+uint16_t plist_array_get_u16(plist_object_t *array, uint16_t idx)
+{
+    return plist_number_get_value_u16(plist_array_get(array, idx));
+}
+
+uint8_t plist_array_get_u8(plist_object_t *array, uint16_t idx)
+{
+    return plist_number_get_value_u8(plist_array_get(array, idx));
+}
+
+int64_t plist_array_get_i64(plist_object_t *array, uint16_t idx)
+{
+    return plist_number_get_value_i64(plist_array_get(array, idx));
+}
+
+int32_t plist_array_get_i32(plist_object_t *array, uint16_t idx)
+{
+    return plist_number_get_value_i32(plist_array_get(array, idx));
+}
+
+int16_t plist_array_get_i16(plist_object_t *array, uint16_t idx)
+{
+    return plist_number_get_value_i16(plist_array_get(array, idx));
+}
+
+int8_t plist_array_get_i8(plist_object_t *array, uint16_t idx)
+{
+    return plist_number_get_value_i8(plist_array_get(array, idx));
+}
+
+double plist_array_get_f64(plist_object_t *array, uint16_t idx)
+{
+    return plist_float_get_value_f64(plist_array_get(array, idx));
+}
+
+float plist_array_get_f32(plist_object_t *array, uint16_t idx)
+{
+    return plist_float_get_value_f32(plist_array_get(array, idx));
+}
+
+bool plist_array_get_bool(plist_object_t *array, uint16_t idx)
+{
+    return plist_bool_get_value(plist_array_get(array, idx));
+}
+
+plist_object_t *plist_array_get_dict(plist_object_t *array, uint16_t idx)
+{
+    plist_object_t *value = plist_array_get(array, idx);
+    return plist_object_is_dict(value) ? value : NULL;
+}
+
+plist_object_t *plist_array_get_array(plist_object_t *array, uint16_t idx)
+{
+    plist_object_t *value = plist_array_get(array, idx);
+    return plist_object_is_array(value) ? value : NULL;
 }
