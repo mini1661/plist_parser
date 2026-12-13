@@ -413,6 +413,12 @@ static uint32_t plist_get_object_size(plist_ctx_t *ctx, char *start, plist_objec
         switch (type) {
             case PLIST_OBJECT_TYPE_ARRAY:
             case PLIST_OBJECT_TYPE_DICT: {
+                char *self_closing_str = (type == PLIST_OBJECT_TYPE_ARRAY) ? "<array/>" : "<dict/>";
+                uint32_t self_closing_size = (uint32_t)strlen(self_closing_str);
+                if (plist_compare(ctx, start, self_closing_size, self_closing_str) == 0) {
+                    return self_closing_size;
+                }
+
                 char *type_start_str = (type == PLIST_OBJECT_TYPE_ARRAY) ? "<array>" : "<dict>";
                 char *type_end_str = (type == PLIST_OBJECT_TYPE_ARRAY) ? "</array>" : "</dict>";
                 uint32_t type_start_size = (uint32_t)strlen(type_start_str);
