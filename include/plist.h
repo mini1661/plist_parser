@@ -22,6 +22,7 @@
 #define PLIST_OBJECT_TYPE_FLOAT ((uint8_t)(5))
 #define PLIST_OBJECT_TYPE_BOOL ((uint8_t)(6))
 #define PLIST_OBJECT_TYPE_DATA ((uint8_t)(7))
+#define PLIST_OBJECT_TYPE_DATE ((uint8_t)(8))
 
 typedef uint8_t plist_object_type_t;
 
@@ -105,6 +106,10 @@ typedef struct __plist_object {
             uint8_t *bytes;
             uint32_t size;
         } data;
+
+        struct {
+            double timestamp;
+        } date;
     };
 } plist_object_t;
 
@@ -115,6 +120,7 @@ bool plist_object_is_number(plist_object_t *object);
 bool plist_object_is_float(plist_object_t *object);
 bool plist_object_is_bool(plist_object_t *object);
 bool plist_object_is_data(plist_object_t *object);
+bool plist_object_is_date(plist_object_t *object);
 
 plist_object_t *plist_open(const char *path, void *data, uint32_t size);
 void plist_close(plist_object_t *plist);
@@ -138,6 +144,8 @@ int8_t plist_number_get_value_i8(plist_object_t *object);
 double plist_float_get_value_f64(plist_object_t *object);
 float plist_float_get_value_f32(plist_object_t *object);
 bool plist_bool_get_value(plist_object_t *object);
+double plist_date_get_value(plist_object_t *object);
+
 uint64_t plist_dict_get_u64(plist_object_t *dict, char *key);
 uint32_t plist_dict_get_u32(plist_object_t *dict, char *key);
 uint16_t plist_dict_get_u16(plist_object_t *dict, char *key);
@@ -149,8 +157,10 @@ int8_t plist_dict_get_i8(plist_object_t *dict, char *key);
 double plist_dict_get_f64(plist_object_t *dict, char *key);
 float plist_dict_get_f32(plist_object_t *dict, char *key);
 bool plist_dict_get_bool(plist_object_t *dict, char *key);
+double plist_dict_get_date(plist_object_t *dict, char *key);
 plist_object_t *plist_dict_get_dict(plist_object_t *dict, char *key);
 plist_object_t *plist_dict_get_array(plist_object_t *dict, char *key);
+
 uint64_t plist_array_get_u64(plist_object_t *array, uint16_t idx);
 uint32_t plist_array_get_u32(plist_object_t *array, uint16_t idx);
 uint16_t plist_array_get_u16(plist_object_t *array, uint16_t idx);
@@ -162,6 +172,7 @@ int8_t plist_array_get_i8(plist_object_t *array, uint16_t idx);
 double plist_array_get_f64(plist_object_t *array, uint16_t idx);
 float plist_array_get_f32(plist_object_t *array, uint16_t idx);
 bool plist_array_get_bool(plist_object_t *array, uint16_t idx);
+double plist_array_get_date(plist_object_t *array, uint16_t idx);
 plist_object_t *plist_array_get_dict(plist_object_t *array, uint16_t idx);
 plist_object_t *plist_array_get_array(plist_object_t *array, uint16_t idx);
 
