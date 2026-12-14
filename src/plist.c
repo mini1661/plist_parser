@@ -1094,6 +1094,12 @@ static plist_object_t *plist_parse_openstep_array(plist_ctx_t *ctx) {
 }
 
 static plist_object_t *plist_parse_openstep_dict(plist_ctx_t *ctx) {
+    if (plist_openstep_next_token(ctx) == 0 && current_char(ctx) == '}') {
+        // handle empty dict
+        ctx->openstep.index++;
+        return plist_dict_create();
+    }
+
     char *key = plist_parse_openstep_string(ctx);
     if (key == NULL) return NULL;
     plist_object_t *dict = plist_dict_create();
@@ -1155,34 +1161,27 @@ static plist_object_t *plist_parse_openstep_object(plist_ctx_t *ctx) {
         case '<': return plist_parse_openstep_data(ctx);
         case '\'':
         case '\"': {
+            // Empty quoted string
             if (ctx->openstep.index <= ctx->size && current_char(ctx) == current) {
                 ctx->openstep.index++;
                 return plist_string_create("", 1, false);
             }
 
             ctx->openstep.index--;
+            char *str = plist_parse_openstep_string(ctx);
+            if (str == NULL) return NULL;
+            plist_object_t *object = plist_string_create(str, strlen(str), false);
+            free(str);
+            return object;
+        }
+        default: {
+            ctx->openstep.index--;
             if (plist_openstep_validate_char(current) == 0) {
-                return plist_parse_openstep_dict(ctx);
-            } else {
                 char *str = plist_parse_openstep_string(ctx);
                 if (str == NULL) return NULL;
                 plist_object_t *object = plist_string_create(str, strlen(str), false);
                 free(str);
                 return object;
-            }
-        }
-        default: {
-            ctx->openstep.index--;
-            if (plist_openstep_validate_char(current) == 0) {
-                if (ctx->openstep.index <= 1) {
-                    return plist_parse_openstep_dict(ctx);
-                } else {
-                    char *str = plist_parse_openstep_string(ctx);
-                    if (str == NULL) return NULL;
-                    plist_object_t *object = plist_string_create(str, strlen(str), false);
-                    free(str);
-                    return object;
-                }
             }
         }
     }
@@ -1192,6 +1191,35 @@ static plist_object_t *plist_parse_openstep_object(plist_ctx_t *ctx) {
 static plist_object_t *plist_parse_openstep(plist_ctx_t *ctx) {
     if (ctx == NULL || ctx->data == NULL || ctx->size < 8) return NULL;
     ctx->openstep.index = 0;
+
+    if (plist_openstep_next_token(ctx) != 0) return NULL;
+    char c = current_char(ctx);
+
+    // At the top level a plist may be a brace-less dictionary ("key = value;",
+    // the classic strings-file form). Anything starting with '{', '(' or '<' is a
+    // normal object; otherwise the root is either a bare string or a brace-less
+    // dict, which we tell apart by peeking one token past the first string for
+    // '=' or ';'. (This also handles leading whitespace/comments and quoted keys,
+    // which the per-object heuristic could not.)
+    if (c != '{' && c != '(' && c != '<') {
+        uint32_t saved = ctx->openstep.index;
+        char *first = plist_parse_openstep_string(ctx);
+        if (first != NULL) {
+            free(first);
+            bool braceless_dict = false;
+            if (plist_openstep_next_token(ctx) == 0) {
+                char n = current_char(ctx);
+                braceless_dict = (n == '=' || n == ';');
+            }
+            ctx->openstep.index = saved;
+            if (braceless_dict) {
+                return plist_parse_openstep_dict(ctx);
+            }
+        } else {
+            ctx->openstep.index = saved;
+        }
+    }
+
     return plist_parse_openstep_object(ctx);
 }
 
