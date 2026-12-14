@@ -1049,23 +1049,27 @@ static plist_object_t *plist_parse_openstep_data(plist_ctx_t *ctx) {
     bzero(byte_str, ctx->size - ctx->openstep.index);
     size_t len = 0;
 
-    for (int i = ctx->openstep.index; i < ctx->size; i++) {
+    uint32_t i = ctx->openstep.index;
+    for (; i < ctx->size; i++) {
         if (ctx->data[i] == '>') break;
         if (isxdigit(ctx->data[i])) {
             byte_str[len++] = ctx->data[i];
-        } else if (ctx->data[i] != ' ') {
+        } else if (ctx->data[i] != ' ' && ctx->data[i] != '\t' &&
+                   ctx->data[i] != '\n' && ctx->data[i] != '\r') {
             return NULL;
         }
     }
 
-    ctx->openstep.index += len + 1;
-    if (len == 0 || len % 2 != 0) return NULL;
+    if (i >= ctx->size) return NULL;
+    ctx->openstep.index = i + 1;
+    if (len % 2 != 0) return NULL;
+    if (len == 0) return plist_data_create(NULL, 0);
     uint8_t bytes[len/2];
     bzero(bytes, len/2);
 
-    for (int i = 0; i < len; i+=2) {
-        char val[2] = {byte_str[i], byte_str[i+1]};
-        bytes[i/2] = (uint8_t)strtol(val, NULL, 16);
+    for (int j = 0; j < len; j+=2) {
+        char val[3] = {byte_str[j], byte_str[j+1], 0};
+        bytes[j/2] = (uint8_t)strtol(val, NULL, 16);
     }
     return plist_data_create(bytes, len/2);
 }
